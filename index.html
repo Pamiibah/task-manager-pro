@@ -1,0 +1,1594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+  <title>Task Manager Pro (Supabase)</title>
+
+  <!-- Supabase JS v2 (CDN) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box}
+    body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Oxygen,Ubuntu,Cantarell,sans-serif;background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);min-height:100vh;padding:20px}
+    .container{max-width:1600px;margin:0 auto;background:#fff;border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.3);overflow:hidden}
+    .header{background:linear-gradient(135deg,#1e3c72 0%,#2a5298 100%);color:#fff;padding:26px 30px;text-align:center;position:relative}
+    .header h1{font-size:2.2em;margin-bottom:6px}
+    .header p{opacity:.9}
+
+    .authbar{
+      position:absolute;right:16px;top:16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-end
+    }
+    .pill{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);color:#fff;padding:6px 10px;border-radius:999px;font-size:12px;display:inline-flex;gap:8px;align-items:center}
+    .pill strong{font-weight:700}
+    .offline{background:rgba(220,53,69,.22);border-color:rgba(220,53,69,.38)}
+    .online{background:rgba(40,167,69,.18);border-color:rgba(40,167,69,.28)}
+    .btn{padding:10px 16px;border:none;border-radius:6px;cursor:pointer;font-size:14px;font-weight:700;transition:all .2s;white-space:nowrap}
+    .btn:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(0,0,0,.15)}
+    .btn-sm{padding:6px 10px;font-size:12px}
+    .btn-primary{background:#007bff;color:#fff}
+    .btn-success{background:#28a745;color:#fff}
+    .btn-danger{background:#dc3545;color:#fff}
+    .btn-warning{background:#ffc107;color:#212529}
+    .btn-secondary{background:#6c757d;color:#fff}
+
+    .tabs{display:flex;background:#f8f9fa;border-bottom:2px solid #dee2e6}
+    .tab{flex:1;padding:15px;text-align:center;cursor:pointer;background:transparent;border:none;font-size:16px;font-weight:700;color:#495057;transition:.2s;border-bottom:3px solid transparent}
+    .tab:hover{background:#e9ecef}
+    .tab.active{color:#0056b3;background:#fff;border-bottom-color:#0056b3}
+    .tab-content{display:none;padding:26px}
+    .tab-content.active{display:block}
+
+    .toolbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;flex-wrap:wrap;gap:10px}
+    .filters{display:flex;gap:10px;flex-wrap:wrap;flex:1}
+    .filter-group{display:flex;flex-direction:column}
+    .filter-group label{font-size:12px;color:#6c757d;margin-bottom:3px}
+    .filter-group input,.filter-group select{padding:8px 12px;border:1px solid #ced4da;border-radius:4px;font-size:14px}
+
+    table{width:100%;border-collapse:collapse;margin-top:14px;background:#fff}
+    thead{background:#343a40;color:#fff}
+    th{padding:12px 8px;text-align:left;font-weight:700;font-size:13px}
+    td{padding:10px 8px;border-bottom:1px solid #dee2e6;font-size:14px}
+    tbody tr:hover{background:#f8f9fa}
+
+    .expandable-row{cursor:pointer}
+    .expandable-row td:first-child::before{content:'▶ ';display:inline-block;transition:transform .2s}
+    .expandable-row.expanded td:first-child::before{transform:rotate(90deg)}
+
+    .activities-container{display:none;background:#f1f3f5}
+    .activities-container.show{display:table-row}
+    .activities-table{margin:15px;background:#fff;border:1px solid #dee2e6}
+    .activities-table thead{background:#495057}
+
+    .badge{display:inline-block;padding:4px 10px;border-radius:12px;font-size:12px;font-weight:800}
+    .priority-urgent{background:#dc3545;color:#fff}
+    .priority-high{background:#fd7e14;color:#fff}
+    .priority-medium{background:#ffc107;color:#212529}
+    .priority-low{background:#28a745;color:#fff}
+
+    .status-not-started{background:#e9ecef;color:#495057}
+    .status-in-progress{background:#17a2b8;color:#fff}
+    .status-on-hold{background:#6c757d;color:#fff}
+    .status-completed{background:#28a745;color:#fff}
+    .status-closed{background:#343a40;color:#fff}
+    .status-blocked{background:#dc3545;color:#fff}
+    .status-done{background:#28a745;color:#fff}
+
+    .days-overdue{background:#dc3545;color:#fff;padding:3px 8px;border-radius:4px;font-weight:800}
+    .days-urgent{background:#ffc107;color:#212529;padding:3px 8px;border-radius:4px;font-weight:800}
+
+    .progress-bar-container{width:100%;height:20px;background:#e9ecef;border-radius:10px;overflow:hidden}
+    .progress-bar{height:100%;background:linear-gradient(90deg,#28a745,#20c997);display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:800;transition:width .2s}
+
+    .modal{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.6);z-index:1000;align-items:center;justify-content:center}
+    .modal.show{display:flex}
+    .modal-content{background:#fff;padding:26px;border-radius:12px;max-width:600px;width:92%;max-height:90vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+    .modal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;padding-bottom:12px;border-bottom:2px solid #dee2e6}
+    .modal-header h2{color:#343a40}
+    .close-modal{background:transparent;border:none;font-size:28px;cursor:pointer;color:#6c757d;line-height:1}
+
+    .form-group{margin-bottom:16px}
+    .form-group label{display:block;margin-bottom:5px;font-weight:800;color:#495057}
+    .form-group input,.form-group select,.form-group textarea{width:100%;padding:10px;border:1px solid #ced4da;border-radius:6px;font-size:14px;font-family:inherit}
+    .form-group textarea{resize:vertical;min-height:80px}
+    .form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+
+    .action-buttons{display:flex;gap:6px;flex-wrap:wrap}
+    .empty-state{text-align:center;padding:60px 20px;color:#6c757d}
+    .empty-state h3{margin-bottom:10px}
+    .comment-indicator{cursor:help;color:#007bff;font-weight:800}
+
+    .stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:22px}
+    .stat-card{background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);color:#fff;padding:20px;border-radius:10px;text-align:center;box-shadow:0 4px 12px rgba(0,0,0,.15)}
+    .stat-card h3{font-size:2.2em;margin-bottom:5px}
+    .stat-card p{opacity:.9;font-size:14px}
+
+    .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 14px;border-radius:10px;font-size:13px;z-index:2000;display:none;max-width:92vw}
+    .toast.show{display:block}
+
+    @media (max-width:768px){
+      .form-row{grid-template-columns:1fr}
+      .toolbar{flex-direction:column;align-items:stretch}
+      .filters{flex-direction:column}
+      th,td{padding:6px 4px;font-size:12px}
+      .authbar{position:static;justify-content:center;margin-top:12px}
+      .header{padding-bottom:18px}
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>📋 Task Manager Pro</h1>
+      <p>Personal • Supabase Sync • Multi-Device</p>
+
+      <div class="authbar">
+        <span id="connPill" class="pill online"><strong>Online</strong></span>
+        <span id="userPill" class="pill" style="display:none"><span>Signed in:</span> <strong id="userEmail"></strong></span>
+        <button id="btnAuth" class="btn btn-warning btn-sm" onclick="openAuthModal()">Sign In</button>
+        <button id="btnLogout" class="btn btn-secondary btn-sm" style="display:none" onclick="logout()">Logout</button>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab(event,'active')">Active Tasks</button>
+      <button class="tab" onclick="switchTab(event,'monitoring')">Monitoring</button>
+      <button class="tab" onclick="switchTab(event,'archives')">Archives</button>
+    </div>
+
+    <!-- ACTIVE -->
+    <div id="active" class="tab-content active">
+      <div class="toolbar">
+        <div class="filters">
+          <div class="filter-group">
+            <label>Priority</label>
+            <select id="filterPriority" onchange="renderActiveTasks()">
+              <option value="">All</option><option value="Urgent">Urgent</option><option value="High">High</option><option value="Medium">Medium</option><option value="Low">Low</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label>Status</label>
+            <select id="filterStatus" onchange="renderActiveTasks()">
+              <option value="">All</option><option value="Not Started">Not Started</option><option value="In Progress">In Progress</option><option value="On Hold">On Hold</option><option value="Completed">Completed</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label>Assignee</label>
+            <input type="text" id="filterAssignee" placeholder="Filter by assignee..." onkeyup="renderActiveTasks()" />
+          </div>
+          <div class="filter-group">
+            <label>Search</label>
+            <input type="text" id="searchKeyword" placeholder="Search tasks..." onkeyup="renderActiveTasks()" />
+          </div>
+          <div class="filter-group">
+            <label>&nbsp;</label>
+            <button class="btn btn-secondary" onclick="resetFilters()">Reset</button>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn btn-primary" onclick="openAddTaskModal()">+ Add Task</button>
+          <button class="btn btn-success" onclick="exportData()">Export JSON</button>
+          <button class="btn btn-warning" onclick="document.getElementById('importFile').click()">Import JSON</button>
+          <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)" />
+        </div>
+      </div>
+
+      <div id="activeTasksTable"></div>
+    </div>
+
+    <!-- MONITORING -->
+    <div id="monitoring" class="tab-content">
+      <div id="monitoringStats"></div>
+
+      <div class="toolbar">
+        <div class="filters">
+          <div class="filter-group">
+            <label>Assignee</label>
+            <input type="text" id="monFilterAssignee" placeholder="Filter..." onkeyup="renderMonitoring()" />
+          </div>
+          <div class="filter-group">
+            <label>Status</label>
+            <select id="monFilterStatus" onchange="renderMonitoring()">
+              <option value="">All</option><option value="Not Started">Not Started</option><option value="In Progress">In Progress</option><option value="Blocked">Blocked</option><option value="Done">Done</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label>Priority</label>
+            <select id="monFilterPriority" onchange="renderMonitoring()">
+              <option value="">All</option><option value="Urgent">Urgent</option><option value="High">High</option><option value="Medium">Medium</option><option value="Low">Low</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label>Task</label>
+            <input type="text" id="monFilterTask" placeholder="Filter..." onkeyup="renderMonitoring()" />
+          </div>
+          <div class="filter-group">
+            <label>&nbsp;</label>
+            <button class="btn btn-secondary" onclick="resetMonitoringFilters()">Reset</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="monitoringTable"></div>
+    </div>
+
+    <!-- ARCHIVES -->
+    <div id="archives" class="tab-content">
+      <div class="toolbar">
+        <div class="filters">
+          <div class="filter-group">
+            <label>Search</label>
+            <input type="text" id="archiveSearch" placeholder="Search archives..." onkeyup="renderArchives()" />
+          </div>
+          <div class="filter-group">
+            <label>Priority</label>
+            <select id="archivePriority" onchange="renderArchives()">
+              <option value="">All</option><option value="Urgent">Urgent</option><option value="High">High</option><option value="Medium">Medium</option><option value="Low">Low</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label>Month Closed</label>
+            <input type="month" id="archiveMonth" onchange="renderArchives()" />
+          </div>
+          <div class="filter-group">
+            <label>&nbsp;</label>
+            <button class="btn btn-secondary" onclick="resetArchiveFilters()">Reset</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="archivesTable"></div>
+    </div>
+  </div>
+
+  <!-- AUTH MODAL -->
+  <div id="authModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Sign In / Sign Up</h2>
+        <button class="close-modal" onclick="closeAuthModal()">&times;</button>
+      </div>
+
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" id="authEmail" placeholder="you@example.com" />
+      </div>
+
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="authPassword" placeholder="••••••••" />
+      </div>
+
+      <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap">
+        <button class="btn btn-secondary" onclick="closeAuthModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="login()">Sign In</button>
+        <button class="btn btn-success" onclick="signup()">Sign Up</button>
+      </div>
+
+      <div style="margin-top:12px;color:#6c757d;font-size:12px;line-height:1.35">
+        Tip: After signing up, check your email if your Supabase project requires email confirmation.
+      </div>
+    </div>
+  </div>
+
+  <!-- TASK MODAL -->
+  <div id="taskModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="taskModalTitle">Add Main Task</h2>
+        <button class="close-modal" onclick="closeTaskModal()">&times;</button>
+      </div>
+
+      <form id="taskForm" onsubmit="saveTask(event)">
+        <input type="hidden" id="editTaskDbId" />
+
+        <div class="form-group">
+          <label>Title *</label>
+          <input type="text" id="taskTitle" required />
+        </div>
+
+        <div class="form-group">
+          <label>Description</label>
+          <textarea id="taskDescription"></textarea>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Priority *</label>
+            <select id="taskPriority" required>
+              <option value="Low">Low</option>
+              <option value="Medium" selected>Medium</option>
+              <option value="High">High</option>
+              <option value="Urgent">Urgent</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Due Date</label>
+            <input type="date" id="taskDueDate" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Comments</label>
+          <textarea id="taskComments"></textarea>
+        </div>
+
+        <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap">
+          <button type="button" class="btn btn-secondary" onclick="closeTaskModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Task</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ACTIVITY MODAL -->
+  <div id="activityModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="activityModalTitle">Add Activity</h2>
+        <button class="close-modal" onclick="closeActivityModal()">&times;</button>
+      </div>
+
+      <form id="activityForm" onsubmit="saveActivity(event)">
+        <input type="hidden" id="activityTaskDbId" />
+        <input type="hidden" id="editActivityDbId" />
+
+        <div class="form-group">
+          <label>Activity Name *</label>
+          <input type="text" id="activityName" required />
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Assigned To</label>
+            <input type="text" id="activityAssignedTo" placeholder="Name (optional)" />
+          </div>
+
+          <div class="form-group">
+            <label>Priority *</label>
+            <select id="activityPriority" required>
+              <option value="Low">Low</option>
+              <option value="Medium" selected>Medium</option>
+              <option value="High">High</option>
+              <option value="Urgent">Urgent</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Assigned Date</label>
+            <input type="date" id="activityAssignedDate" />
+          </div>
+
+          <div class="form-group">
+            <label>Due Date</label>
+            <input type="date" id="activityDueDate" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Status *</label>
+          <select id="activityStatus" required>
+            <option value="Not Started" selected>Not Started</option>
+            <option value="In Progress">In Progress</option>
+            <option value="Blocked">Blocked</option>
+            <option value="Done">Done</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Comments</label>
+          <textarea id="activityComments"></textarea>
+        </div>
+
+        <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap">
+          <button type="button" class="btn btn-secondary" onclick="closeActivityModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Activity</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    // =========================
+    // SUPABASE CONFIG
+    // =========================
+    const SUPABASE_URL = "https://xkjdunxgermnujibhaph.supabase.co";
+    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhramR1bnhnZXJtbnVqaWJoYXBoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njg5MjkzODIsImV4cCI6MjA4NDUwNTM4Mn0.TyvUnhOvbZQ0FJQHiO6IWhrXYv2474TPLgubueRYqN0";
+    const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    // =========================
+    // APP STATE
+    // =========================
+    let sessionUser = null;
+
+    // normalized store
+    let store = {
+      tasks: [],      // rows from tasks
+      activities: []  // rows from activities
+    };
+
+    function cacheKey() {
+      return sessionUser ? `taskManagerPro_supabase_cache_${sessionUser.id}` : `taskManagerPro_supabase_cache_signedout`;
+    }
+
+    // =========================
+    // UI HELPERS
+    // =========================
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      setTimeout(() => el.classList.remove("show"), 2200);
+    }
+
+    function setConnPill() {
+      const pill = document.getElementById("connPill");
+      if (navigator.onLine) {
+        pill.classList.remove("offline");
+        pill.classList.add("online");
+        pill.innerHTML = "<strong>Online</strong>";
+      } else {
+        pill.classList.remove("online");
+        pill.classList.add("offline");
+        pill.innerHTML = "<strong>Offline</strong> <span style='opacity:.9'>(read-only)</span>";
+      }
+    }
+
+    function formatDate(dateStr) {
+      if (!dateStr) return "";
+      const d = new Date(dateStr);
+      return d.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
+    }
+
+    function calculateDays(dueDate) {
+      if (!dueDate) return null;
+      const today = new Date(); today.setHours(0,0,0,0);
+      const due = new Date(dueDate); due.setHours(0,0,0,0);
+      const diffTime = due - today;
+      return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    }
+
+    function getDaysLeft(dueDate) {
+      const days = calculateDays(dueDate);
+      if (days === null) return "";
+      return days < 0 ? 0 : days;
+    }
+
+    function getDaysOverdue(dueDate) {
+      const days = calculateDays(dueDate);
+      if (days === null) return "";
+      return days >= 0 ? "" : Math.abs(days);
+    }
+
+    function badgeClassPriority(p) { return `badge priority-${String(p).toLowerCase()}`; }
+    function badgeClassStatus(s) { return `badge status-${String(s).toLowerCase().replaceAll(" ", "-")}`; }
+
+    function groupTasksWithActivities() {
+      const map = new Map();
+      store.tasks.forEach(t => map.set(t.id, { ...t, activities: [] }));
+      store.activities.forEach(a => {
+        const t = map.get(a.task_id);
+        if (t) t.activities.push(a);
+      });
+      return Array.from(map.values());
+    }
+
+    function calculateTaskStats(task) {
+      const total = task.activities.length;
+      const done = task.activities.filter(a => a.status === "Done").length;
+      const percentage = total === 0 ? 0 : Math.round((done / total) * 100);
+      return { total, done, percentage };
+    }
+
+    function deriveOverallStatus(task) {
+      if (task.overall_status === "On Hold" || task.overall_status === "Closed") return task.overall_status;
+
+      const stats = calculateTaskStats(task);
+      if (stats.total === 0) return "Not Started";
+      if (stats.done === stats.total) return "Completed";
+
+      const anyInProgress = task.activities.some(a => a.status === "In Progress");
+      const anyDone = stats.done > 0;
+      if (anyInProgress || anyDone) return "In Progress";
+      return "Not Started";
+    }
+
+    function ensureSignedInOrPrompt() {
+      if (!sessionUser) {
+        openAuthModal();
+        toast("Sign in to sync across devices.");
+        return false;
+      }
+      return true;
+    }
+
+    // =========================
+    // AUTH
+    // =========================
+    function openAuthModal() { document.getElementById("authModal").classList.add("show"); }
+    function closeAuthModal() { document.getElementById("authModal").classList.remove("show"); }
+
+    async function signup() {
+      const email = (document.getElementById("authEmail").value || "").trim();
+      const password = document.getElementById("authPassword").value || "";
+      if (!email || !password) return toast("Email + password required.");
+
+      const { error } = await supabaseClient.auth.signUp({ email, password });
+      if (error) return toast(error.message);
+      toast("Sign up ok. Now sign in.");
+    }
+
+    async function login() {
+      const email = (document.getElementById("authEmail").value || "").trim();
+      const password = document.getElementById("authPassword").value || "";
+      if (!email || !password) return toast("Email + password required.");
+
+      const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+      if (error) return toast(error.message);
+
+      closeAuthModal();
+      sessionUser = data.user;
+      await afterAuth();
+      toast("Signed in.");
+    }
+
+    async function logout() {
+      await supabaseClient.auth.signOut();
+      sessionUser = null;
+      store = { tasks: [], activities: [] };
+      updateAuthUI();
+      renderActiveTasks();
+      renderMonitoring();
+      renderArchives();
+      toast("Signed out.");
+    }
+
+    function updateAuthUI() {
+      const userPill = document.getElementById("userPill");
+      const userEmail = document.getElementById("userEmail");
+      const btnAuth = document.getElementById("btnAuth");
+      const btnLogout = document.getElementById("btnLogout");
+
+      if (sessionUser) {
+        userEmail.textContent = sessionUser.email || "user";
+        userPill.style.display = "inline-flex";
+        btnAuth.style.display = "none";
+        btnLogout.style.display = "inline-block";
+      } else {
+        userPill.style.display = "none";
+        btnAuth.style.display = "inline-block";
+        btnLogout.style.display = "none";
+      }
+    }
+
+    // =========================
+    // SUPABASE DATA ACCESS
+    // =========================
+    async function loadFromCache() {
+      try {
+        const raw = localStorage.getItem(cacheKey());
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        if (!parsed || !Array.isArray(parsed.tasks) || !Array.isArray(parsed.activities)) return false;
+        store = parsed;
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    function saveToCache() {
+      if (!sessionUser) return;
+      localStorage.setItem(cacheKey(), JSON.stringify(store));
+    }
+
+    async function fetchAllFromSupabase() {
+      if (!sessionUser) return;
+
+      const { data: tasks, error: tErr } = await supabaseClient
+        .from("tasks")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (tErr) throw new Error(tErr.message);
+
+      const { data: activities, error: aErr } = await supabaseClient
+        .from("activities")
+        .select("*");
+
+      if (aErr) throw new Error(aErr.message);
+
+      store = { tasks: tasks || [], activities: activities || [] };
+      saveToCache();
+    }
+
+    async function afterAuth() {
+      updateAuthUI();
+
+      if (!navigator.onLine) {
+        await loadFromCache();
+        renderActiveTasks(); renderMonitoring(); renderArchives();
+        return;
+      }
+
+      try {
+        await fetchAllFromSupabase();
+      } catch (e) {
+        toast(String(e.message || e));
+        await loadFromCache();
+      }
+
+      renderActiveTasks(); renderMonitoring(); renderArchives();
+    }
+
+    async function nextTaskCode() {
+      // client-side based on loaded tasks
+      const nums = store.tasks
+        .map(t => (t.task_code || "").replace(/^T/i, ""))
+        .map(s => parseInt(s, 10))
+        .filter(n => Number.isFinite(n));
+      const next = (nums.length ? Math.max(...nums) : 0) + 1;
+      return "T" + String(next).padStart(3, "0");
+    }
+
+    // =========================
+    // TAB SWITCHING
+    // =========================
+    function switchTab(evt, tabName) {
+      document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+      document.querySelectorAll(".tab-content").forEach(c => c.classList.remove("active"));
+      evt.target.classList.add("active");
+      document.getElementById(tabName).classList.add("active");
+
+      if (tabName === "active") renderActiveTasks();
+      if (tabName === "monitoring") renderMonitoring();
+      if (tabName === "archives") renderArchives();
+    }
+
+    // =========================
+    // RENDER: ACTIVE
+    // =========================
+    function renderActiveTasks() {
+      const container = document.getElementById("activeTasksTable");
+      const tasksWithActs = groupTasksWithActivities()
+        .filter(t => !t.is_archived);
+
+      // filters
+      const priorityFilter = document.getElementById("filterPriority").value;
+      const statusFilter = document.getElementById("filterStatus").value;
+      const assigneeFilter = (document.getElementById("filterAssignee").value || "").toLowerCase();
+      const searchFilter = (document.getElementById("searchKeyword").value || "").toLowerCase();
+
+      let tasks = tasksWithActs.filter(task => {
+        const derived = deriveOverallStatus(task);
+
+        if (priorityFilter && task.priority !== priorityFilter) return false;
+        if (statusFilter && derived !== statusFilter) return false;
+
+        if (assigneeFilter) {
+          const hasAssignee = task.activities.some(a => (a.assigned_to || "").toLowerCase().includes(assigneeFilter));
+          if (!hasAssignee) return false;
+        }
+
+        if (searchFilter) {
+          const searchText = (
+            (task.title || "") + " " +
+            (task.description || "") + " " +
+            task.activities.map(a => a.name).join(" ")
+          ).toLowerCase();
+          if (!searchText.includes(searchFilter)) return false;
+        }
+
+        return true;
+      });
+
+      if (tasks.length === 0) {
+        container.innerHTML = `<div class="empty-state"><h3>No tasks found</h3><p>Adjust filters or add a new task.</p></div>`;
+        return;
+      }
+
+      let html = `<table><thead><tr>
+        <th>Task</th><th>Priority</th><th>Title</th><th>Status</th>
+        <th>% Complete</th><th>Due</th><th>Days Left</th><th>Overdue</th>
+        <th>Activities</th><th>Done</th><th>Comments</th><th>Actions</th>
+      </tr></thead><tbody>`;
+
+      tasks.forEach(task => {
+        const stats = calculateTaskStats(task);
+        const derived = deriveOverallStatus(task);
+        const daysLeft = getDaysLeft(task.due_date);
+        const daysOverdue = getDaysOverdue(task.due_date);
+        const hasComments = task.comments ? "💬" : "";
+
+html += `<tr class="expandable-row" onclick="toggleActivitiesRow('${task.id}', event)">
+            <td><strong>${escapeHtml(task.task_code)}</strong></td>
+            <td><span class="${badgeClassPriority(task.priority)}">${escapeHtml(task.priority)}</span></td>
+            <td><strong>${escapeHtml(task.title)}</strong></td>
+            <td><span class="${badgeClassStatus(derived)}">${escapeHtml(derived)}</span></td>
+            <td>
+              <div class="progress-bar-container">
+                <div class="progress-bar" style="width:${stats.percentage}%">${stats.percentage}%</div>
+              </div>
+            </td>
+            <td>${formatDate(task.due_date)}</td>
+            <td>${
+              daysLeft !== "" && daysLeft <= 3 && daysLeft > 0
+                ? `<span class="days-urgent">${daysLeft}</span>`
+                : daysLeft
+            }</td>
+            <td>${daysOverdue ? `<span class="days-overdue">${daysOverdue}</span>` : ""}</td>
+            <td>${stats.total}</td>
+            <td>${stats.done}</td>
+            <td class="comment-indicator" title="${escapeHtml(task.comments || "")}">${hasComments}</td>
+            <td onclick="event.stopPropagation()">
+              <div class="action-buttons">
+                <button class="btn btn-sm btn-primary" onclick="openEditTaskModal('${task.id}')">Edit</button>
+                <button class="btn btn-sm btn-success" onclick="addActivityToTask('${task.id}')">+ Activity</button>
+                ${
+                  derived === "Completed"
+                    ? `<button class="btn btn-sm btn-secondary" onclick="closeTask('${task.id}')">Close</button>`
+                    : ""
+                }
+                ${
+                  stats.total > 0 && stats.total === stats.done && derived !== "Completed"
+                    ? `<button class="btn btn-sm btn-success" onclick="markTaskCompleted('${task.id}')">Mark Complete</button>`
+                    : ""
+                }
+                <button class="btn btn-sm btn-danger" onclick="deleteTask('${task.id}')">Delete</button>
+              </div>
+            </td>
+          </tr>`;
+
+          // Activities row (expand/collapse)
+          html += `<tr class="activities-container" id="activities-${task.id}">
+            <td colspan="12">
+              ${renderActivitiesTable(task)}
+            </td>
+          </tr>`;
+        });
+
+      html += `</tbody></table>`;
+      container.innerHTML = html;
+    }
+
+    function renderActivitiesTable(task) {
+      if (!task.activities || task.activities.length === 0) {
+        return `<div style="padding:20px;text-align:center;color:#6c757d">
+          No activities yet. Click “+ Activity” to add one.
+        </div>`;
+      }
+
+      let html = `<table class="activities-table">
+        <thead><tr>
+          <th>Activity</th><th>Assigned To</th><th>Assigned</th><th>Due</th>
+          <th>Days Left</th><th>Overdue</th><th>Priority</th><th>Status</th><th>Comments</th><th>Actions</th>
+        </tr></thead><tbody>`;
+
+      task.activities.forEach(a => {
+        const daysLeft = getDaysLeft(a.due_date);
+        const daysOverdue = getDaysOverdue(a.due_date);
+        const hasComments = a.comments ? "💬" : "";
+
+        html += `<tr>
+          <td>${escapeHtml(a.name)}</td>
+          <td>${escapeHtml(a.assigned_to || "")}</td>
+          <td>${formatDate(a.assigned_date)}</td>
+          <td>${formatDate(a.due_date)}</td>
+          <td>${
+            daysLeft !== "" && daysLeft <= 3 && daysLeft > 0
+              ? `<span class="days-urgent">${daysLeft}</span>`
+              : daysLeft
+          }</td>
+          <td>${daysOverdue ? `<span class="days-overdue">${daysOverdue}</span>` : ""}</td>
+          <td><span class="${badgeClassPriority(a.priority)}">${escapeHtml(a.priority)}</span></td>
+          <td><span class="${badgeClassStatus(a.status)}">${escapeHtml(a.status)}</span></td>
+          <td class="comment-indicator" title="${escapeHtml(a.comments || "")}">${hasComments}</td>
+          <td>
+            <div class="action-buttons">
+              <button class="btn btn-sm btn-primary" onclick="editActivity('${task.id}','${a.id}')">Edit</button>
+              ${
+                a.status !== "Done"
+                  ? `<button class="btn btn-sm btn-success" onclick="markActivityDone('${task.id}','${a.id}')">Mark Done</button>`
+                  : ""
+              }
+              <button class="btn btn-sm btn-danger" onclick="deleteActivity('${task.id}','${a.id}')">Delete</button>
+            </div>
+          </td>
+        </tr>`;
+      });
+
+      html += `</tbody></table>`;
+      return html;
+    }
+
+    function toggleActivitiesRow(taskDbId, evt) {
+      // evt may be undefined if called without passing event; be defensive
+      const row = document.getElementById(`activities-${taskDbId}`);
+      if (!row) return;
+
+      // expandable-row is the previous sibling
+      const expandRow = row.previousElementSibling;
+
+      if (row.classList.contains("show")) {
+        row.classList.remove("show");
+        if (expandRow) expandRow.classList.remove("expanded");
+      } else {
+        row.classList.add("show");
+        if (expandRow) expandRow.classList.add("expanded");
+      }
+    }
+
+    // =========================
+    // RENDER: MONITORING
+    // =========================
+    function renderMonitoring() {
+      const statsContainer = document.getElementById("monitoringStats");
+      const tableContainer = document.getElementById("monitoringTable");
+
+      const tasksWithActs = groupTasksWithActivities().filter(t => !t.is_archived);
+
+      const allActivities = tasksWithActs.flatMap(t =>
+        (t.activities || []).map(a => ({
+          ...a,
+          task_title: t.title,
+          task_code: t.task_code
+        }))
+      );
+
+      const total = allActivities.length;
+      const inProgress = allActivities.filter(a => a.status === "In Progress").length;
+      const overdue = allActivities.filter(a => {
+        const days = calculateDays(a.due_date);
+        return days !== null && days < 0 && a.status !== "Done";
+      }).length;
+      const done = allActivities.filter(a => a.status === "Done").length;
+
+      statsContainer.innerHTML = `
+        <div class="stats-grid">
+          <div class="stat-card"><h3>${total}</h3><p>Total Activities</p></div>
+          <div class="stat-card" style="background:linear-gradient(135deg,#f093fb 0%,#f5576c 100%)"><h3>${inProgress}</h3><p>In Progress</p></div>
+          <div class="stat-card" style="background:linear-gradient(135deg,#fa709a 0%,#fee140 100%)"><h3>${overdue}</h3><p>Overdue</p></div>
+          <div class="stat-card" style="background:linear-gradient(135deg,#4facfe 0%,#00f2fe 100%)"><h3>${done}</h3><p>Done</p></div>
+        </div>
+      `;
+
+      // filters
+      const assigneeFilter = (document.getElementById("monFilterAssignee").value || "").toLowerCase();
+      const statusFilter = document.getElementById("monFilterStatus").value;
+      const priorityFilter = document.getElementById("monFilterPriority").value;
+      const taskFilter = (document.getElementById("monFilterTask").value || "").toLowerCase();
+
+      let filtered = allActivities.filter(a => {
+        if (assigneeFilter && !(a.assigned_to || "").toLowerCase().includes(assigneeFilter)) return false;
+        if (statusFilter && a.status !== statusFilter) return false;
+        if (priorityFilter && a.priority !== priorityFilter) return false;
+        if (taskFilter && !(a.task_title || "").toLowerCase().includes(taskFilter) && !(a.task_code || "").toLowerCase().includes(taskFilter)) return false;
+        return true;
+      });
+
+      // sort: overdue first (more overdue first), then upcoming (soonest first)
+      filtered.sort((a, b) => {
+        const da = calculateDays(a.due_date);
+        const db = calculateDays(b.due_date);
+        if (da === null) return 1;
+        if (db === null) return -1;
+
+        if (da < 0 && db < 0) return da - db; // -10 before -2 (more overdue)
+        if (da < 0) return -1;
+        if (db < 0) return 1;
+        return da - db;
+      });
+
+      if (filtered.length === 0) {
+        tableContainer.innerHTML = `<div class="empty-state"><h3>No activities found</h3><p>Try adjusting filters.</p></div>`;
+        return;
+      }
+
+      let html = `<table><thead><tr>
+        <th>Rank</th><th>Task</th><th>Activity</th><th>Assigned To</th><th>Due</th>
+        <th>Days Left</th><th>Overdue</th><th>Priority</th><th>Status</th><th>Comments</th>
+      </tr></thead><tbody>`;
+
+      filtered.forEach((a, idx) => {
+        const daysLeft = getDaysLeft(a.due_date);
+        const daysOverdue = getDaysOverdue(a.due_date);
+        const hasComments = a.comments ? "💬" : "";
+
+        html += `<tr>
+          <td><strong>${idx + 1}</strong></td>
+          <td><strong>${escapeHtml(a.task_title || "")}</strong><br><small style="color:#6c757d">${escapeHtml(a.task_code || "")}</small></td>
+          <td>${escapeHtml(a.name)}</td>
+          <td>${escapeHtml(a.assigned_to || "")}</td>
+          <td>${formatDate(a.due_date)}</td>
+          <td>${
+            daysLeft !== "" && daysLeft <= 3 && daysLeft > 0
+              ? `<span class="days-urgent">${daysLeft}</span>`
+              : daysLeft
+          }</td>
+          <td>${daysOverdue ? `<span class="days-overdue">${daysOverdue}</span>` : ""}</td>
+          <td><span class="${badgeClassPriority(a.priority)}">${escapeHtml(a.priority)}</span></td>
+          <td><span class="${badgeClassStatus(a.status)}">${escapeHtml(a.status)}</span></td>
+          <td class="comment-indicator" title="${escapeHtml(a.comments || "")}">${hasComments}</td>
+        </tr>`;
+      });
+
+      html += `</tbody></table>`;
+      tableContainer.innerHTML = html;
+    }
+
+    // =========================
+    // RENDER: ARCHIVES
+    // =========================
+    function renderArchives() {
+      const container = document.getElementById("archivesTable");
+      const tasks = groupTasksWithActivities().filter(t => t.is_archived);
+
+      const searchFilter = (document.getElementById("archiveSearch").value || "").toLowerCase();
+      const priorityFilter = document.getElementById("archivePriority").value;
+      const monthFilter = document.getElementById("archiveMonth").value;
+
+      const filtered = tasks.filter(t => {
+        if (searchFilter) {
+          const txt = ((t.title || "") + " " + (t.description || "")).toLowerCase();
+          if (!txt.includes(searchFilter)) return false;
+        }
+        if (priorityFilter && t.priority !== priorityFilter) return false;
+        if (monthFilter && t.closed_at) {
+          const closedMonth = String(t.closed_at).substring(0, 7);
+          if (closedMonth !== monthFilter) return false;
+        }
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="empty-state"><h3>No archived tasks</h3><p>Closed tasks will appear here.</p></div>`;
+        return;
+      }
+
+      let html = `<table><thead><tr>
+        <th>Task</th><th>Priority</th><th>Title</th><th>Status</th>
+        <th>Activities</th><th>Done</th><th>Closed</th><th>Actions</th>
+      </tr></thead><tbody>`;
+
+      filtered.forEach(t => {
+        const stats = calculateTaskStats(t);
+        html += `<tr>
+          <td><strong>${escapeHtml(t.task_code)}</strong></td>
+          <td><span class="${badgeClassPriority(t.priority)}">${escapeHtml(t.priority)}</span></td>
+          <td><strong>${escapeHtml(t.title)}</strong><br><small>${escapeHtml(t.description || "")}</small></td>
+          <td><span class="badge status-closed">Closed</span></td>
+          <td>${stats.total}</td>
+          <td>${stats.done}</td>
+          <td>${formatDate(t.closed_at)}</td>
+          <td><button class="btn btn-sm btn-warning" onclick="restoreTask('${t.id}')">Restore</button></td>
+        </tr>`;
+      });
+
+      html += `</tbody></table>`;
+      container.innerHTML = html;
+    }
+
+    // =========================
+    // MODALS: TASK
+    // =========================
+    function openAddTaskModal() {
+      if (!ensureSignedInOrPrompt()) return;
+      if (!navigator.onLine) return toast("Offline: read-only.");
+
+      document.getElementById("taskModalTitle").textContent = "Add Main Task";
+      document.getElementById("taskForm").reset();
+      document.getElementById("editTaskDbId").value = "";
+      document.getElementById("taskModal").classList.add("show");
+    }
+
+    function openEditTaskModal(taskDbId) {
+      if (!ensureSignedInOrPrompt()) return;
+      if (!navigator.onLine) return toast("Offline: read-only.");
+
+      const task = store.tasks.find(t => t.id === taskDbId);
+      if (!task) return;
+
+      document.getElementById("taskModalTitle").textContent = "Edit Main Task";
+      document.getElementById("editTaskDbId").value = taskDbId;
+      document.getElementById("taskTitle").value = task.title || "";
+      document.getElementById("taskDescription").value = task.description || "";
+      document.getElementById("taskPriority").value = task.priority || "Medium";
+      document.getElementById("taskDueDate").value = task.due_date || "";
+      document.getElementById("taskComments").value = task.comments || "";
+      document.getElementById("taskModal").classList.add("show");
+    }
+
+    function closeTaskModal() {
+      document.getElementById("taskModal").classList.remove("show");
+    }
+
+    async function saveTask(e) {
+      e.preventDefault();
+      if (!ensureSignedInOrPrompt()) return;
+      if (!navigator.onLine) return toast("Offline: read-only.");
+
+      const editId = document.getElementById("editTaskDbId").value || null;
+      const title = document.getElementById("taskTitle").value.trim();
+      if (!title) return toast("Title is required.");
+
+      const payload = {
+        title,
+        description: document.getElementById("taskDescription").value || null,
+        priority: document.getElementById("taskPriority").value,
+        due_date: document.getElementById("taskDueDate").value || null,
+        comments: document.getElementById("taskComments").value || null
+      };
+
+      try {
+        if (editId) {
+          // preserve overall_status and archive flags unless changed elsewhere
+          const { error } = await supabaseClient
+            .from("tasks")
+            .update({ ...payload, updated_at: new Date().toISOString() })
+            .eq("id", editId);
+
+          if (error) throw new Error(error.message);
+        } else {
+          const task_code = await nextTaskCode();
+          const { error } = await supabaseClient
+            .from("tasks")
+            .insert([{
+              user_id: sessionUser.id,
+              task_code,
+              overall_status: "Not Started",
+              is_archived: false,
+              ...payload
+            }]);
+
+          if (error) throw new Error(error.message);
+        }
+
+        await fetchAllFromSupabase();
+        closeTaskModal();
+        renderActiveTasks();
+        toast("Task saved.");
+      } catch (err) {
+        toast(err.message || String(err));
+      }
+    }
+
+    async function deleteTask(taskDbId) {
+      if (!ensureSignedInOrPrompt()) return;
+      if (!navigator.onLine) return toast("Offline: read-only.");
+      if (!confirm("Delete this task and all its activities?")) return;
+
+      try {
+        const { error } = await supabaseClient.from("tasks").delete().eq("id", taskDbId);
+        if (error) throw new Error(error.message);
+
+        // activities delete cascades if FK is set correctly
+        await fetchAllFromSupabase();
+        renderActiveTasks();
+        toast("Task deleted.");
+      } catch (err) {
+        toast(err.message || String(err));
+      }
+    }
+
+    async function markTaskCompleted(taskDbId) {
+      if (!ensureSignedInOrPrompt()) return;
+      if (!navigator.onLine) return toast("Offline: read-only.");
+
+      const task = groupTasksWithActivities().find(t => t.id === taskDbId);
+      if (!task) return;
+
+      const stats = calculateTaskStats(task);
+      if (stats.total === 0 || stats.total !== stats.done) {
+        return toast("All activities must be Done first.");
+      }
+
+      try {
+        const { error } = await supabaseClient
+          .from("tasks")
+          .update({
+            overall_status: "Completed",
+            completed_at: new Date().toISOString(),
+            updated_at: new Date().toISOString()
+          })
+          .eq("id", taskDbId);
+
+        if (error) throw new Error(error.message);
+
+        await fetchAllFromSupabase();
+        renderActiveTasks();
+        toast("Task marked Completed.");
+      } catch (err) {
+        toast(err.message || String(err));
+      }
+    }
+
+    async function closeTask(taskDbId) {
+      if (!ensureSignedInOrPrompt()) return;
+      if (!navigator.onLine) return toast("Offline: read-only.");
+
+      const task = groupTasksWithActivities().find(t => t.id === taskDbId);
+      if (!task) return;
+
+      const derived = deriveOverallStatus(task);
+      if (derived !== "Completed") {
+        return toast("Only Completed tasks can be Closed.");
+      }
+
+      try {
+        const now = new Date().toISOString();
+        const { error } = await supabaseClient
+          .from("tasks")
+          .update({
+            overall_status: "Closed",
+            is_archived: true,
+            closed_at: now,
+            updated_at: now
+          })
+          .eq("id", taskDbId);
+
+        if (error) throw new Error(error.message);
+
+        await fetchAllFromSupabase();
+        renderActiveTasks();
+        renderArchives();
+        toast("Task closed → Archives.");
+      } catch (err) {
+        toast(err.message || String(err));
+      }
+    }
+
+    async function restoreTask(taskDbId) {
+      if (!ensureSignedInOrPrompt()) return;
+      if (!navigator.onLine) return toast("Offline: read-only.");
+
+      try {
+        const now = new Date().toISOString();
+        const { error } = await supabaseClient
+          .from("tasks")
+          .update({
+            is_archived: false,
+            overall_status: "In Progress",
+            updated_at: now
+          })
+          .eq("id", taskDbId);
+
+        if (error) throw new Error(error.message);
+
+        await fetchAllFromSupabase();
+        renderArchives();
+        renderActiveTasks();
+        toast("Task restored.");
+      } catch (err) {
+        toast(err.message || String(err));
+      }
+    }
+
+    // =========================
+    // MODALS: ACTIVITY
+    // =========================
+    function addActivityToTask(taskDbId) {
+      if (!ensureSignedInOrPrompt()) return;
+      if (!navigator.onLine) return toast("Offline: read-only.");
+
+      document.getElementById("activityModalTitle").textContent = "Add Activity";
+      document.getElementById("activityForm").reset();
+      document.getElementById("activityTaskDbId").value = taskDbId;
+      document.getElementById("editActivityDbId").value = "";
+      document.getElementById("activityAssignedDate").value = new Date().toISOString().split("T")[0];
+      document.getElementById("activityModal").classList.add("show");
+    }
+
+    function editActivity(taskDbId, activityDbId) {
+      if (!ensureSignedInOrPrompt()) return;
+      if (!navigator.onLine) return toast("Offline: read-only.");
+
+      const a = store.activities.find(x => x.id === activityDbId && x.task_id === taskDbId);
+      if (!a) return;
+
+      document.getElementById("activityModalTitle").textContent = "Edit Activity";
+      document.getElementById("activityTaskDbId").value = taskDbId;
+      document.getElementById("editActivityDbId").value = activityDbId;
+      document.getElementById("activityName").value = a.name || "";
+      document.getElementById("activityAssignedTo").value = a.assigned_to || "";
+      document.getElementById("activityPriority").value = a.priority || "Medium";
+      document.getElementById("activityAssignedDate").value = a.assigned_date || "";
+      document.getElementById("activityDueDate").value = a.due_date || "";
+      document.getElementById("activityStatus").value = a.status || "Not Started";
+      document.getElementById("activityComments").value = a.comments || "";
+      document.getElementById("activityModal").classList.add("show");
+    }
+
+    function closeActivityModal() {
+      document.getElementById("activityModal").classList.remove("show");
+    }
+
+    async function saveActivity(e) {
+      e.preventDefault();
+      if (!ensureSignedInOrPrompt()) return;
+      if (!navigator.onLine) return toast("Offline: read-only.");
+
+      const taskDbId = document.getElementById("activityTaskDbId").value;
+      const editId = document.getElementById("editActivityDbId").value || null;
+
+      const name = document.getElementById("activityName").value.trim();
+      if (!name) return toast("Activity name is required.");
+
+      const assigned_date = document.getElementById("activityAssignedDate").value || null;
+      const due_date = document.getElementById("activityDueDate").value || null;
+
+      if (due_date && assigned_date && new Date(due_date) < new Date(assigned_date)) {
+        if (!confirm("Due date is before assigned date. Continue anyway?")) return;
+      }
+
+      const status = document.getElementById("activityStatus").value;
+      const now = new Date().toISOString();
+
+      const payload = {
+        name,
+        assigned_to: document.getElementById("activityAssignedTo").value || null,
+        assigned_date,
+        due_date,
+        status,
+        priority: document.getElementById("activityPriority").value,
+        comments: document.getElementById("activityComments").value || null,
+        updated_at: now
+      };
+
+      if (status === "Done") payload.completed_at = now;
+      if (status !== "Done") payload.completed_at = null;
+
+      try {
+        if (editId) {
+          const { error } = await supabaseClient
+            .from("activities")
+            .update(payload)
+            .eq("id", editId);
+
+          if (error) throw new Error(error.message);
+        } else {
+          const { error } = await supabaseClient
+            .from("activities")
+            .insert([{
+              user_id: sessionUser.id,
+              task_id: taskDbId,
+              ...payload,
+              created_at: now
+            }]);
+
+          if (error) throw new Error(error.message);
+        }
+
+        // refresh + update parent derived status if not On Hold/Closed
+        await fetchAllFromSupabase();
+        await autoUpdateDerivedTaskStatus(taskDbId);
+
+        closeActivityModal();
+        renderActiveTasks();
+        toast("Activity saved.");
+      } catch (err) {
+        toast(err.message || String(err));
+      }
+    }
+
+    async function deleteActivity(taskDbId, activityDbId) {
+      if (!ensureSignedInOrPrompt()) return;
+      if (!navigator.onLine) return toast("Offline: read-only.");
+      if (!confirm("Delete this activity?")) return;
+
+ try {
+        const { error } = await supabaseClient
+          .from("activities")
+          .delete()
+          .eq("id", activityDbId);
+
+        if (error) throw new Error(error.message);
+
+        await fetchAllFromSupabase();
+        await autoUpdateDerivedTaskStatus(taskDbId);
+
+        renderActiveTasks();
+        toast("Activity deleted.");
+      } catch (err) {
+        toast(err.message || String(err));
+      }
+    }
+
+    async function markActivityDone(taskDbId, activityDbId) {
+      if (!ensureSignedInOrPrompt()) return;
+      if (!navigator.onLine) return toast("Offline: read-only.");
+
+      try {
+        const now = new Date().toISOString();
+        const { error } = await supabaseClient
+          .from("activities")
+          .update({
+            status: "Done",
+            completed_at: now,
+            updated_at: now
+          })
+          .eq("id", activityDbId);
+
+        if (error) throw new Error(error.message);
+
+        await fetchAllFromSupabase();
+        await autoUpdateDerivedTaskStatus(taskDbId);
+
+        renderActiveTasks();
+        toast("Activity marked Done.");
+      } catch (err) {
+        toast(err.message || String(err));
+      }
+    }
+
+    // Auto-update task status unless it is manually On Hold or already Closed
+    async function autoUpdateDerivedTaskStatus(taskDbId) {
+      const task = groupTasksWithActivities().find(t => t.id === taskDbId);
+      if (!task) return;
+
+      // If user manually set On Hold, keep it.
+      // If Closed, keep it.
+      if (task.overall_status === "On Hold" || task.overall_status === "Closed") return;
+
+      const derived = deriveOverallStatus(task);
+      const now = new Date().toISOString();
+
+      // if derived differs from stored, update
+      if (derived !== task.overall_status) {
+        const patch = { overall_status: derived, updated_at: now };
+
+        // maintain completed_at
+        if (derived === "Completed" && !task.completed_at) patch.completed_at = now;
+        if (derived !== "Completed") patch.completed_at = null;
+
+        const { error } = await supabaseClient
+          .from("tasks")
+          .update(patch)
+          .eq("id", taskDbId);
+
+        if (error) {
+          // non-fatal
+          console.warn("Could not update derived task status:", error.message);
+        } else {
+          // refresh local store version of the task quickly (optional)
+          const idx = store.tasks.findIndex(t => t.id === taskDbId);
+          if (idx >= 0) store.tasks[idx] = { ...store.tasks[idx], ...patch };
+          saveToCache();
+        }
+      }
+    }
+
+    // =========================
+    // FILTER RESETS
+    // =========================
+    function resetFilters() {
+      document.getElementById("filterPriority").value = "";
+      document.getElementById("filterStatus").value = "";
+      document.getElementById("filterAssignee").value = "";
+      document.getElementById("searchKeyword").value = "";
+      renderActiveTasks();
+    }
+
+    function resetMonitoringFilters() {
+      document.getElementById("monFilterAssignee").value = "";
+      document.getElementById("monFilterStatus").value = "";
+      document.getElementById("monFilterPriority").value = "";
+      document.getElementById("monFilterTask").value = "";
+      renderMonitoring();
+    }
+
+    function resetArchiveFilters() {
+      document.getElementById("archiveSearch").value = "";
+      document.getElementById("archivePriority").value = "";
+      document.getElementById("archiveMonth").value = "";
+      renderArchives();
+    }
+
+    // =========================
+    // EXPORT / IMPORT (Supabase aware)
+    // =========================
+    function exportData() {
+      if (!ensureSignedInOrPrompt()) return;
+      const tasksWithActs = groupTasksWithActivities();
+
+      const exportObj = {
+        version: 1,
+        exported_at: new Date().toISOString(),
+        user_email: sessionUser?.email || null,
+        tasks: tasksWithActs.map(t => ({
+          task_code: t.task_code,
+          title: t.title,
+          description: t.description,
+          priority: t.priority,
+          overall_status: t.overall_status,
+          due_date: t.due_date,
+          comments: t.comments,
+          completed_at: t.completed_at,
+          closed_at: t.closed_at,
+          is_archived: t.is_archived,
+          activities: (t.activities || []).map(a => ({
+            name: a.name,
+            assigned_to: a.assigned_to,
+            assigned_date: a.assigned_date,
+            due_date: a.due_date,
+            status: a.status,
+            priority: a.priority,
+            comments: a.comments,
+            completed_at: a.completed_at
+          }))
+        }))
+      };
+
+      const dataStr = JSON.stringify(exportObj, null, 2);
+      const dataBlob = new Blob([dataStr], { type: "application/json" });
+      const url = URL.createObjectURL(dataBlob);
+
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `task-manager-export-${new Date().toISOString().split("T")[0]}.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+    }
+
+    async function importData(event) {
+      if (!ensureSignedInOrPrompt()) return;
+      if (!navigator.onLine) return toast("Offline: read-only.");
+
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = async function (e) {
+        try {
+          const imported = JSON.parse(e.target.result);
+
+          if (!imported || !Array.isArray(imported.tasks)) {
+            toast("Invalid JSON format.");
+            return;
+          }
+
+          const mode = confirm(
+            "Import will REPLACE your current tasks in Supabase.\n\nOK = Replace\nCancel = Merge"
+          )
+            ? "replace"
+            : "merge";
+
+          if (mode === "replace") {
+            // delete in correct order: activities then tasks
+            await supabaseClient.from("activities").delete().neq("id", "00000000-0000-0000-0000-000000000000");
+            await supabaseClient.from("tasks").delete().neq("id", "00000000-0000-0000-0000-000000000000");
+          }
+
+          // Insert tasks, then insert activities with mapped task ids
+          // We keep task_code unique per user; if merge and duplicates, we auto-bump.
+          const existingCodes = new Set(store.tasks.map(t => (t.task_code || "").toUpperCase()));
+
+          for (const t of imported.tasks) {
+            let code = String(t.task_code || "").toUpperCase();
+            if (!code) code = await nextTaskCode();
+
+            if (mode === "merge") {
+              // if code exists, bump with next available
+              if (existingCodes.has(code)) {
+                code = await nextTaskCode();
+              }
+            }
+            existingCodes.add(code);
+
+            const now = new Date().toISOString();
+            const { data: insertedTask, error: tErr } = await supabaseClient
+              .from("tasks")
+              .insert([{
+                user_id: sessionUser.id,
+                task_code: code,
+                title: t.title || "Untitled",
+                description: t.description || null,
+                priority: t.priority || "Medium",
+                overall_status: t.overall_status || "Not Started",
+                due_date: t.due_date || null,
+                comments: t.comments || null,
+                completed_at: t.completed_at || null,
+                closed_at: t.closed_at || null,
+                is_archived: !!t.is_archived,
+                updated_at: now
+              }])
+              .select("id")
+              .single();
+
+            if (tErr) throw new Error(tErr.message);
+
+            const taskId = insertedTask.id;
+
+            const acts = Array.isArray(t.activities) ? t.activities : [];
+            if (acts.length) {
+              const rows = acts.map(a => {
+                const status = a.status || "Not Started";
+                return {
+                  user_id: sessionUser.id,
+                  task_id: taskId,
+                  name: a.name || "Activity",
+                  assigned_to: a.assigned_to || null,
+                  assigned_date: a.assigned_date || null,
+                  due_date: a.due_date || null,
+                  status,
+                  priority: a.priority || "Medium",
+                  comments: a.comments || null,
+                  completed_at: a.completed_at || (status === "Done" ? now : null),
+                  updated_at: now
+                };
+              });
+
+              const { error: aErr } = await supabaseClient.from("activities").insert(rows);
+              if (aErr) throw new Error(aErr.message);
+            }
+          }
+
+          await fetchAllFromSupabase();
+          renderActiveTasks(); renderMonitoring(); renderArchives();
+          toast("Import complete.");
+        } catch (err) {
+          toast("Import error: " + (err.message || String(err)));
+        } finally {
+          event.target.value = "";
+        }
+      };
+
+      reader.readAsText(file);
+    }
+
+    // =========================
+    // SAFETY: escape HTML
+    // =========================
+    function escapeHtml(str) {
+      const s = String(str ?? "");
+      return s
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    // =========================
+    // INIT
+    // =========================
+    window.addEventListener("online", () => {
+      setConnPill();
+      if (sessionUser) afterAuth(); // re-sync
+    });
+    window.addEventListener("offline", () => {
+      setConnPill();
+      toast("Offline: using cached data (read-only).");
+    });
+
+    async function boot() {
+      setConnPill();
+
+      // restore session if present
+      const { data } = await supabaseClient.auth.getSession();
+      sessionUser = data?.session?.user || null;
+
+      updateAuthUI();
+
+      if (sessionUser) {
+        // try server then cache fallback
+        await afterAuth();
+      } else {
+        // signed out view: show cached if any (optional)
+        await loadFromCache();
+        renderActiveTasks();
+        renderMonitoring();
+        renderArchives();
+      }
+    }
+
+    boot();
+  </script>
+</body>
+</html>
